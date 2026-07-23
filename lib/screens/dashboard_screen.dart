@@ -54,8 +54,6 @@ class DriverDashboard extends StatefulWidget {
 }
 
 class _DriverDashboardState extends State<DriverDashboard> {
-  IO.Socket? _socket;
-
   // Walkthrough keys
   final GlobalKey<ShowCaseWidgetState> _showcaseKey =
       GlobalKey<ShowCaseWidgetState>();
@@ -87,44 +85,8 @@ class _DriverDashboardState extends State<DriverDashboard> {
     final auth = context.read<AuthProvider>();
     if (auth.token == null) return;
     await context.read<InspectionHistoryProvider>().refresh();
-    _setupSocket(auth);
-  }
-
-  void _setupSocket(AuthProvider auth) {
-    final driverId = auth.user?['id'];
-    if (driverId == null) return;
-
-    final socket = IO.io(
-      ApiConfig.baseUrl,
-      IO.OptionBuilder()
-          .setTransports(['websocket'])
-          .enableAutoConnect()
-          .build(),
-    );
-
-    socket.connect();
-
-    socket.onConnect((_) {
-      debugPrint('Driver socket connected');
-      socket.emit('join_driver', {'id': driverId});
-    });
-
-    socket.on('inspection_created', (data) {
-      final inspection = Map<String, dynamic>.from(data);
-      if (inspection['driver']?['id'] == driverId) {
-        context.read<InspectionHistoryProvider>().addInspection(inspection);
-      }
-    });
-
-    socket.onDisconnect((_) => debugPrint('Driver socket disconnected'));
-    socket.onError((data) => debugPrint('Driver socket error: $data'));
-    _socket = socket;
-  }
-
-  @override
-  void dispose() {
-    _socket?.disconnect();
-    super.dispose();
+    // Note: no driver socket here — the backend has no join_driver handler,
+    // and history is refreshed on entry/pull-to-refresh, which covers drivers.
   }
 
   @override

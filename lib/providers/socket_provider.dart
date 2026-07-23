@@ -78,9 +78,11 @@ class SocketProvider extends ChangeNotifier {
   }
 
   void onEvent(String event, SocketCallback callback) {
+    // Dispatch happens solely via the onAny handler reading _listeners —
+    // registering directly on the socket as well would double-fire events
+    // and leak callbacks that offEvent can't remove.
     _listeners.putIfAbsent(event, () => []);
     _listeners[event]!.add(callback);
-    _socket?.on(event, callback);
   }
 
   void offEvent(String event, [SocketCallback? callback]) {
