@@ -66,6 +66,16 @@ class InspectionHistoryProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Removes an inspection from the list (e.g. after an admin deletes it)
+  void removeInspection(int id) {
+    final before = _history.length;
+    _history.removeWhere((i) => i['id'] == id);
+    if (_history.length != before) {
+      debugPrint('DEBUG: Inspection removed: $id');
+      notifyListeners();
+    }
+  }
+
   // Adds or updates an inspection in the list
   void addInspection(Map<String, dynamic> inspection) {
     // Avoid duplicates

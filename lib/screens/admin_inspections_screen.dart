@@ -5,6 +5,8 @@ import '../providers/inspection_history_provider.dart';
 import '../providers/socket_provider.dart';
 import 'package:frontend/utils/date_time_utils.dart';
 import 'package:frontend/utils/export_helper.dart';
+import 'package:frontend/utils/ui_helpers.dart';
+import '../services/inspection_service.dart';
 
 class AdminInspectionsScreen extends StatefulWidget {
   const AdminInspectionsScreen({super.key});
@@ -38,6 +40,17 @@ class _AdminInspectionsScreenState extends State<AdminInspectionsScreen> {
           }
         });
 
+        _socketProvider.onEvent('inspection_deleted', (data) {
+          try {
+            final id = (data is Map && data['id'] is int)
+                ? data['id'] as int
+                : null;
+            if (id != null) inspectionProvider.removeInspection(id);
+          } catch (e) {
+            debugPrint("Failed to parse inspection_deleted payload: $e");
+          }
+        });
+
         _isSubscribed = true;
       });
     }
@@ -46,7 +59,51 @@ class _AdminInspectionsScreenState extends State<AdminInspectionsScreen> {
   @override
   void dispose() {
     _socketProvider.offEvent('inspection_created');
+    _socketProvider.offEvent('inspection_deleted');
     super.dispose();
+  }
+
+  // Confirms deletion and calls the backend. Returns true only if the
+  // inspection was actually deleted, so a failed call snaps the card back.
+  Future<bool> _confirmAndDelete(
+      BuildContext context, Map<String, dynamic> inspection) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Delete inspection?'),
+        content: Text(
+          'Permanently delete Inspection #${inspection['id']}? '
+          'This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return false;
+
+    final token = context.read<AuthProvider>().token;
+    if (token == null) {
+      if (context.mounted) UIHelpers.showError(context, 'Not authenticated');
+      return false;
+    }
+
+    try {
+      await InspectionService.deleteInspection(inspection['id'], token);
+      return true;
+    } catch (e) {
+      if (context.mounted) {
+        UIHelpers.showError(context, 'Failed to delete: $e');
+      }
+      return false;
+    }
   }
 
   @override
@@ -105,7 +162,34 @@ class _AdminInspectionsScreenState extends State<AdminInspectionsScreen> {
                               itemBuilder: (context, index) {
                                 final inspection =
                                     inspectionProvider.history[index];
-                                return _buildInspectionCard(context, inspection);
+                                return Dismissible(
+                                  key: ValueKey(inspection['id']),
+                                  direction: DismissDirection.endToStart,
+                                  background: Container(
+                                    alignment: Alignment.centerRight,
+                                    margin: const EdgeInsets.symmetric(
+                                        vertical: 6),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 24),
+                                    decoration: BoxDecoration(
+                                      color: Colors.red,
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: const Icon(Icons.delete,
+                                        color: Colors.white),
+                                  ),
+                                  confirmDismiss: (_) =>
+                                      _confirmAndDelete(context, inspection),
+                                  onDismissed: (_) {
+                                    context
+                                        .read<InspectionHistoryProvider>()
+                                        .removeInspection(inspection['id']);
+                                    UIHelpers.showSuccess(
+                                        context, 'Inspection deleted');
+                                  },
+                                  child: _buildInspectionCard(
+                                      context, inspection),
+                                );
                               },
                             ),
                           ),
