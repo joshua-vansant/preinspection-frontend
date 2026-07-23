@@ -122,6 +122,8 @@ class AuthService {
     required String newPassword,
   }) async {
     try {
+      print('🪪 Sending reset password request with token: $token');
+
       final response = await http.post(
         Uri.parse('${ApiConfig.baseUrl}/auth/reset-password'),
         headers: {

@@ -13,6 +13,7 @@ import '../widgets/admin_drawer_widget.dart';
 import '../widgets/invite_driver_widget.dart';
 import '../utils/ui_helpers.dart';
 import '../utils/date_time_utils.dart';
+import '../utils/export_helper.dart';
 import 'inspection_detail_screen.dart';
 import 'vehicle_selection_screen.dart';
 import 'admin_inspections_screen.dart';
@@ -167,6 +168,11 @@ class _DriverDashboardState extends State<DriverDashboard> {
             ),
           ),
           actions: [
+            IconButton(
+              icon: const Icon(Icons.download_rounded),
+              tooltip: 'Export my inspections',
+              onPressed: () => ExportHelper.show(context),
+            ),
             Showcase(
               key: _themeKey,
               description: 'Toggle light/dark mode here',

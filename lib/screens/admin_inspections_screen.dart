@@ -4,6 +4,7 @@ import '../providers/auth_provider.dart';
 import '../providers/inspection_history_provider.dart';
 import '../providers/socket_provider.dart';
 import 'package:frontend/utils/date_time_utils.dart';
+import 'package:frontend/utils/export_helper.dart';
 
 class AdminInspectionsScreen extends StatefulWidget {
   const AdminInspectionsScreen({super.key});
@@ -57,6 +58,13 @@ class _AdminInspectionsScreenState extends State<AdminInspectionsScreen> {
       appBar: AppBar(
         centerTitle: true,
         title: const Text("Inspection History"),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.download_rounded),
+            tooltip: 'Export to CSV',
+            onPressed: () => ExportHelper.show(context),
+          ),
+        ],
       ),
       body: Container(
         decoration: BoxDecoration(
