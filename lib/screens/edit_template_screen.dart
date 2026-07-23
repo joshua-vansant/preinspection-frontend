@@ -49,9 +49,22 @@ class _EditTemplateScreenState extends State<EditTemplateScreen> {
   }
 
   void _removeItem(int index) {
+    final removed = itemsControllers[index];
     setState(() {
       itemsControllers.removeAt(index);
     });
+    removed["name"]!.dispose();
+    removed["question"]!.dispose();
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    for (final controllers in itemsControllers) {
+      controllers["name"]!.dispose();
+      controllers["question"]!.dispose();
+    }
+    super.dispose();
   }
 
   Future<void> _saveTemplate() async {

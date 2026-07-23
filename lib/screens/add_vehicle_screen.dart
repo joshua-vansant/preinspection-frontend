@@ -16,10 +16,31 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
   final TextEditingController _numberController = TextEditingController();
   final TextEditingController _licensePlateController = TextEditingController();
   final TextEditingController _makeController = TextEditingController();
+  final FocusNode _makeFocusNode = FocusNode();
   final TextEditingController _modelController = TextEditingController();
-  final TextEditingController _yearController = TextEditingController();
   final TextEditingController _vinController = TextEditingController();
   final TextEditingController _mileageController = TextEditingController();
+
+  int? _selectedYear;
+
+  // Common vehicle makes for the autocomplete — free-text is still allowed.
+  static const List<String> _commonMakes = [
+    'Chevrolet', 'Ford', 'GMC', 'RAM', 'Dodge', 'Toyota', 'Honda', 'Nissan',
+    'Freightliner', 'International', 'Kenworth', 'Peterbilt', 'Volvo', 'Mack',
+    'Isuzu', 'Hino', 'Western Star', 'Mercedes-Benz', 'Jeep', 'Chrysler',
+    'Hyundai', 'Kia', 'Subaru',
+  ];
+
+  List<int> get _years {
+    final maxYear = DateTime.now().year + 1;
+    final years = [for (int y = maxYear; y >= 1970; y--) y];
+    if (_selectedYear != null && !years.contains(_selectedYear)) {
+      years
+        ..add(_selectedYear!)
+        ..sort((a, b) => b.compareTo(a));
+    }
+    return years;
+  }
 
   @override
   void initState() {
@@ -30,7 +51,8 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
       _numberController.text = vehicle['number'] ?? '';
       _makeController.text = vehicle['make'] ?? '';
       _modelController.text = vehicle['model'] ?? '';
-      _yearController.text = vehicle['year']?.toString() ?? '';
+      final yr = vehicle['year'];
+      _selectedYear = yr is int ? yr : int.tryParse(yr?.toString() ?? '');
       _vinController.text = vehicle['vin'] ?? '';
       _mileageController.text = vehicle['mileage']?.toString() ?? '';
     }
@@ -41,8 +63,8 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
     _numberController.dispose();
     _licensePlateController.dispose();
     _makeController.dispose();
+    _makeFocusNode.dispose();
     _modelController.dispose();
-    _yearController.dispose();
     _vinController.dispose();
     _mileageController.dispose();
     super.dispose();
@@ -57,9 +79,7 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
       'license_plate': _licensePlateController.text,
       'make': _makeController.text.isNotEmpty ? _makeController.text : null,
       'model': _modelController.text.isNotEmpty ? _modelController.text : null,
-      'year': _yearController.text.isNotEmpty
-          ? int.tryParse(_yearController.text)
-          : null,
+      'year': _selectedYear,
       'vin': _vinController.text.isNotEmpty ? _vinController.text : null,
       'mileage': _mileageController.text.isNotEmpty
           ? int.tryParse(_mileageController.text)
@@ -162,22 +182,13 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
                           label: 'Vehicle Number',
                           theme: theme,
                         ),
-                        _buildField(
-                          controller: _makeController,
-                          label: 'Make',
-                          theme: theme,
-                        ),
+                        _buildMakeField(theme),
                         _buildField(
                           controller: _modelController,
                           label: 'Model',
                           theme: theme,
                         ),
-                        _buildField(
-                          controller: _yearController,
-                          label: 'Year',
-                          theme: theme,
-                          keyboardType: TextInputType.number,
-                        ),
+                        _buildYearField(theme),
                         _buildField(
                           controller: _vinController,
                           label: 'VIN',
@@ -241,6 +252,92 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
             borderSide: BorderSide.none,
           ),
         ),
+      ),
+    );
+  }
+
+  InputDecoration _fieldDecoration(String label, ThemeData theme) {
+    return InputDecoration(
+      labelText: label,
+      filled: true,
+      fillColor: theme.colorScheme.surfaceVariant.withOpacity(0.2),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide.none,
+      ),
+    );
+  }
+
+  // Make: autocomplete of common makes, but any free-text value is accepted.
+  Widget _buildMakeField(ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return RawAutocomplete<String>(
+            textEditingController: _makeController,
+            focusNode: _makeFocusNode,
+            optionsBuilder: (textEditingValue) {
+              final query = textEditingValue.text.trim().toLowerCase();
+              if (query.isEmpty) return const Iterable<String>.empty();
+              return _commonMakes
+                  .where((m) => m.toLowerCase().contains(query));
+            },
+            fieldViewBuilder:
+                (context, controller, focusNode, onFieldSubmitted) {
+              return TextFormField(
+                controller: controller,
+                focusNode: focusNode,
+                textCapitalization: TextCapitalization.words,
+                decoration: _fieldDecoration('Make', theme),
+              );
+            },
+            optionsViewBuilder: (context, onSelected, options) {
+              return Align(
+                alignment: Alignment.topLeft,
+                child: Material(
+                  elevation: 4,
+                  borderRadius: BorderRadius.circular(12),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: 220,
+                      maxWidth: constraints.maxWidth,
+                    ),
+                    child: ListView.builder(
+                      padding: EdgeInsets.zero,
+                      shrinkWrap: true,
+                      itemCount: options.length,
+                      itemBuilder: (context, index) {
+                        final option = options.elementAt(index);
+                        return ListTile(
+                          dense: true,
+                          title: Text(option),
+                          onTap: () => onSelected(option),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  // Year: bounded dropdown (1970..next year) to prevent typos.
+  Widget _buildYearField(ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: DropdownButtonFormField<int>(
+        value: _selectedYear,
+        isExpanded: true,
+        decoration: _fieldDecoration('Year', theme),
+        items: _years
+            .map((y) => DropdownMenuItem<int>(value: y, child: Text('$y')))
+            .toList(),
+        onChanged: (val) => setState(() => _selectedYear = val),
       ),
     );
   }

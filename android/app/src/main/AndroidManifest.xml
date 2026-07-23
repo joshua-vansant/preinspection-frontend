@@ -1,8 +1,15 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Strip permissions merged in by plugins that this app never uses:
+         photos come only from the in-app camera (no gallery access), and the
+         camera is initialized with audio disabled. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
     <application
-        android:label="DriveCheck: Inspection Log"
+        android:label="DriveCheck: DVIR Inspections"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         

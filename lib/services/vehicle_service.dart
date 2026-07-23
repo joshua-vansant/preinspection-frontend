@@ -52,26 +52,6 @@ class VehicleService {
     }
   }
 
-  static Future<Map<String, dynamic>> getVehicleById(
-    String token,
-    int vehicleId,
-  ) async {
-    final Uri url = Uri.parse('${ApiConfig.baseUrl}/vehicles/$vehicleId');
-
-    final response = await http.get(
-      url,
-      headers: ApiConfig.headers(token: token),
-    );
-
-    if (response.statusCode == 200) {
-      return Map<String, dynamic>.from(jsonDecode(response.body));
-    } else {
-      throw Exception(
-        'Failed to fetch vehicle $vehicleId: ${response.statusCode} ${response.body}',
-      );
-    }
-  }
-
   static Future<Map<String, dynamic>> addVehicle({
     required String token,
     required String licensePlate,

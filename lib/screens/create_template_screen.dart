@@ -33,9 +33,22 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
   }
 
   void _removeItem(int index) {
+    final removed = itemsControllers[index];
     setState(() {
       itemsControllers.removeAt(index);
     });
+    removed["name"]!.dispose();
+    removed["question"]!.dispose();
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    for (final controllers in itemsControllers) {
+      controllers["name"]!.dispose();
+      controllers["question"]!.dispose();
+    }
+    super.dispose();
   }
 
   Future<void> _createTemplate() async {
@@ -115,6 +128,48 @@ class _CreateTemplateScreenState extends State<CreateTemplateScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 16),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: colorScheme.primary.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: colorScheme.primary.withOpacity(0.25),
+                        ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(Icons.info_outline_rounded,
+                              color: colorScheme.primary, size: 22),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  "Automatically included in every inspection",
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  "Mileage, odometer verification, fuel level, "
+                                  "fuel notes, general notes, and an optional "
+                                  "photo per item — you don't need to add these. "
+                                  "Add items below only for the specific checks "
+                                  "drivers should perform (e.g. Lights, Brakes, "
+                                  "Tires).",
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     Card(
                       elevation: 3,
                       shape: RoundedRectangleBorder(

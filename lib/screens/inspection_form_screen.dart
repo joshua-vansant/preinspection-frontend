@@ -369,7 +369,10 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
               _buildTextField(
                 context,
                 controller: startMileageController,
-                label: "Start Mileage",
+                label:
+                    (current['type']?.toString().toLowerCase() == 'post')
+                        ? "End Mileage"
+                        : "Start Mileage",
                 keyboardType: TextInputType.number,
                 icon: Icons.speed_rounded,
               ),

@@ -18,20 +18,6 @@ class TemplateService {
     }
   }
 
-  static Future<Map<String, dynamic>> getTemplate(String token, int id) async {
-    final response = await http.get(
-      Uri.parse("${ApiConfig.baseUrl}/templates/$id"),
-      headers: ApiConfig.headers(token: token),
-    );
-
-    if (response.statusCode == 200) {
-      return Map<String, dynamic>.from(jsonDecode(response.body));
-    } else {
-      final error = UIHelpers.parseError(response.body);
-      throw Exception('Failed to fetch template: $error');
-    }
-  }
-
   static Future<Map<String, dynamic>> createTemplate({
     required String token,
     required String name,

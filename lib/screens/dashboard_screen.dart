@@ -60,6 +60,7 @@ class _DriverDashboardState extends State<DriverDashboard> {
   final GlobalKey _startInspectionKey = GlobalKey();
   final GlobalKey _historyListKey = GlobalKey();
   final GlobalKey _drawerKey = GlobalKey();
+  final GlobalKey _exportKey = GlobalKey();
   final GlobalKey _themeKey = GlobalKey();
   final GlobalKey _logoutKey = GlobalKey();
 
@@ -73,6 +74,7 @@ class _DriverDashboardState extends State<DriverDashboard> {
           _startInspectionKey,
           _historyListKey,
           _drawerKey,
+          _exportKey,
           _themeKey,
           _logoutKey,
         ]);
@@ -110,6 +112,7 @@ class _DriverDashboardState extends State<DriverDashboard> {
               _startInspectionKey,
               _historyListKey,
               _drawerKey,
+              _exportKey,
               _themeKey,
               _logoutKey,
             ]);
@@ -130,10 +133,14 @@ class _DriverDashboardState extends State<DriverDashboard> {
             ),
           ),
           actions: [
-            IconButton(
-              icon: const Icon(Icons.download_rounded),
-              tooltip: 'Export my inspections',
-              onPressed: () => ExportHelper.show(context),
+            Showcase(
+              key: _exportKey,
+              description: 'Export your inspection history to a CSV file',
+              child: IconButton(
+                icon: const Icon(Icons.download_rounded),
+                tooltip: 'Export my inspections',
+                onPressed: () => ExportHelper.show(context),
+              ),
             ),
             Showcase(
               key: _themeKey,
@@ -645,7 +652,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
                 const SizedBox(height: 12),
                 Showcase(
                   key: _viewInspectionsKey,
-                  description: 'View all inspections for your organization',
+                  description:
+                      'View all inspections for your organization — and export them to CSV',
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: SizedBox(
