@@ -12,6 +12,9 @@ class InspectionProvider extends ChangeNotifier {
 
   Map<String, dynamic> _currentInspection = {};
   List<Map<String, dynamic>> _inspectionPhotos = [];
+  // Locally captured photos, keyed by template item id. Not uploaded until the
+  // inspection is submitted, so abandoned inspections cost nothing to store.
+  final Map<int, File> _pendingPhotos = {};
   bool _isSubmitting = false;
   String _error = '';
   int? _inspectionId;
@@ -19,8 +22,38 @@ class InspectionProvider extends ChangeNotifier {
 
   Map<String, dynamic> get currentInspection => _currentInspection;
   List<Map<String, dynamic>> get inspectionPhotos => _inspectionPhotos;
+  Map<int, File> get pendingPhotos => _pendingPhotos;
   bool get isSubmitting => _isSubmitting;
   String get error => _error;
+
+  // -------------------------
+  // Pending (not-yet-uploaded) photo management — one per template item
+  // -------------------------
+  void setPendingPhoto(int itemId, File file) {
+    _pendingPhotos[itemId] = file; // replaces any existing capture for this item
+    notifyListeners();
+  }
+
+  void removePendingPhoto(int itemId) {
+    if (_pendingPhotos.remove(itemId) != null) notifyListeners();
+  }
+
+  // Uploads all locally captured photos to a finalized inspection. Photo
+  // failures are non-fatal — the inspection itself is already saved.
+  Future<void> _uploadPendingPhotos(String token, int inspectionId) async {
+    for (final entry in _pendingPhotos.entries) {
+      try {
+        await InspectionPhotoService.uploadPhoto(
+          inspectionId: inspectionId,
+          token: token,
+          photoFile: entry.value,
+          inspectionItemId: entry.key,
+        );
+      } catch (e) {
+        debugPrint('DEBUG: Failed to upload photo for item ${entry.key}: $e');
+      }
+    }
+  }
 
   // -------------------------
   // Start a new inspection draft
@@ -61,7 +94,11 @@ class InspectionProvider extends ChangeNotifier {
       if (initialData != null) ...initialData,
     };
 
-    _inspectionPhotos = [];
+    // Show any already-uploaded photos when editing an existing inspection.
+    _inspectionPhotos = List<Map<String, dynamic>>.from(
+      (initialData?['photos'] as List?) ?? [],
+    );
+    _pendingPhotos.clear();
     _error = '';
     notifyListeners();
 
@@ -175,17 +212,23 @@ class InspectionProvider extends ChangeNotifier {
 
       final response = await InspectionService.submitInspection(token, payload);
 
-      if (response != null && response['inspection_id'] != null) {
-        final submittedId = response['inspection_id'] as int;
+      // /submit returns the inspection via to_dict() (key "id"). Fall back to
+      // older keys / the draft id we submitted (same record) for safety.
+      final submittedId =
+          (response['id'] ?? response['inspection_id'] ?? _inspectionId) as int?;
+
+      if (submittedId != null) {
         debugPrint(
           "DEBUG: ✅ Inspection submitted successfully (ID: $submittedId)",
         );
-
-        // Reset state to prevent reusing old inspection ID
-        resetInspection();
+        // Upload captured photos now that the inspection is finalized
+        await _uploadPendingPhotos(token, submittedId);
       } else {
-        debugPrint("DEBUG: ⚠️ Backend did not return inspection_id");
+        debugPrint("DEBUG: ⚠️ Could not determine submitted inspection id");
       }
+
+      // Reset state to prevent reusing the old inspection ID
+      resetInspection();
     });
   }
 
@@ -203,48 +246,10 @@ class InspectionProvider extends ChangeNotifier {
         _currentInspection,
       );
       _inspectionId = inspectionId;
+      // Upload any newly captured photos for this inspection
+      await _uploadPendingPhotos(token, inspectionId);
+      _pendingPhotos.clear();
     });
-  }
-
-  // -------------------------
-  // Upload a photo for a specific item or the inspection
-  // -------------------------
-  Future<void> uploadPhoto(File photoFile, {int? inspectionItemId}) async {
-    final token = authProvider.token;
-    if (token == null || _inspectionId == null) {
-      _error = 'Not authenticated or no inspection started';
-      notifyListeners();
-      return;
-    }
-
-    try {
-      final response = await InspectionPhotoService.uploadPhoto(
-        inspectionId: _inspectionId,
-        token: token,
-        photoFile: photoFile,
-        inspectionItemId: inspectionItemId,
-      );
-
-      final photoUrl = response['photo_url'];
-      if (photoUrl != null) {
-        _inspectionPhotos.add({
-          'photo_url': photoUrl,
-          'inspection_item_id': inspectionItemId?.toString(),
-        });
-        notifyListeners();
-      }
-    } catch (e) {
-      _error = 'Failed to upload photo: ${e.toString()}';
-      notifyListeners();
-    }
-  }
-
-  // -------------------------
-  // Add photo manually
-  // -------------------------
-  void addPhoto(Map<String, dynamic> photo, {int? inspectionItemId}) {
-    _inspectionPhotos.add({...photo, 'inspectionItemId': inspectionItemId});
-    notifyListeners();
   }
 
   // -------------------------
@@ -253,6 +258,7 @@ class InspectionProvider extends ChangeNotifier {
   void resetInspection() {
     _currentInspection = {};
     _inspectionPhotos = [];
+    _pendingPhotos.clear();
     _error = '';
     _isSubmitting = false;
     _inspectionId = null;

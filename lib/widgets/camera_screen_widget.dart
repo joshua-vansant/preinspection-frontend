@@ -35,7 +35,9 @@ class _CameraScreenState extends State<CameraScreen> {
 
     _controller = CameraController(
       widget.cameras.first,
-      ResolutionPreset.high,
+      // Medium keeps inspection photos legible while sharply limiting file size
+      // (and therefore Firebase storage/bandwidth cost).
+      ResolutionPreset.medium,
       enableAudio: false,
     );
 

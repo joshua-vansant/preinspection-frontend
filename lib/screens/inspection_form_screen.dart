@@ -2,10 +2,8 @@ import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:frontend/services/walkthrough_service.dart';
 import 'package:frontend/widgets/camera_screen_widget.dart';
 import 'package:provider/provider.dart';
-import '../providers/auth_provider.dart';
 import '../providers/inspection_provider.dart';
 import '../utils/ui_helpers.dart';
 import 'dashboard_screen.dart';
@@ -81,7 +79,9 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
     }
   }
 
-  Future<void> _pickAndUploadPhoto({required String inspectionItemId}) async {
+  // Captures a photo and holds it locally (one per item). It is uploaded only
+  // when the inspection is submitted, so nothing is sent for abandoned drafts.
+  Future<void> _capturePhoto({required String inspectionItemId}) async {
     if (_cameras.isEmpty) {
       UIHelpers.showError(context, "No camera found on this device");
       return;
@@ -98,25 +98,135 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
 
     final itemId = int.tryParse(inspectionItemId);
     if (itemId == null) {
-      UIHelpers.showError(context, "Invalid inspection item ID");
+      if (mounted) UIHelpers.showError(context, "Invalid inspection item ID");
       return;
     }
 
-    try {
-      final inspectionProvider = context.read<InspectionProvider>();
-      await inspectionProvider.uploadPhoto(file, inspectionItemId: itemId);
+    if (!mounted) return;
+    context.read<InspectionProvider>().setPendingPhoto(itemId, file);
+  }
 
-      if (!mounted) return;
-
-      if (inspectionProvider.error.isEmpty) {
-        UIHelpers.showSuccess(context, "Photo uploaded successfully");
-      } else {
-        UIHelpers.showError(context, inspectionProvider.error);
+  // Resolves an already-uploaded photo URL for an item (edit mode), tolerating
+  // both the 'photo_url' and 'url' key shapes returned by the backend.
+  String? _existingPhotoUrl(
+      List<Map<String, dynamic>> photos, String itemId) {
+    for (final p in photos) {
+      final pid =
+          (p['inspection_item_id'] ?? p['inspectionItemId'])?.toString();
+      if (pid == itemId) {
+        final url = (p['photo_url'] ?? p['url'])?.toString();
+        if (url != null && url.isNotEmpty) return url;
       }
-    } catch (e, st) {
-      debugPrint('⚠️ Error during upload: $e\n$st');
-      if (mounted) UIHelpers.showError(context, e.toString());
     }
+    return null;
+  }
+
+  Widget _buildPhotoSection(
+    BuildContext context,
+    InspectionProvider provider,
+    String idStr,
+  ) {
+    final theme = Theme.of(context);
+    final itemId = int.tryParse(idStr);
+    final pending = itemId != null ? provider.pendingPhotos[itemId] : null;
+    final existingUrl = _existingPhotoUrl(provider.inspectionPhotos, idStr);
+
+    if (pending != null) {
+      return _photoThumb(
+        theme: theme,
+        image: FileImage(pending),
+        onRetake: () => _capturePhoto(inspectionItemId: idStr),
+        onRemove:
+            itemId != null ? () => provider.removePendingPhoto(itemId) : null,
+      );
+    } else if (existingUrl != null) {
+      return _photoThumb(
+        theme: theme,
+        image: NetworkImage(existingUrl),
+        onRetake: () => _capturePhoto(inspectionItemId: idStr),
+        onRemove: null, // retaking replaces an already-saved photo on submit
+      );
+    }
+
+    // No photo yet — show the "add" tile
+    return GestureDetector(
+      onTap: () => _capturePhoto(inspectionItemId: idStr),
+      child: Container(
+        width: 96,
+        height: 96,
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceVariant.withOpacity(0.3),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: theme.colorScheme.outline.withOpacity(0.3)),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.add_a_photo_rounded, color: theme.colorScheme.primary),
+            const SizedBox(height: 4),
+            Text('Add photo',
+                style: theme.textTheme.labelSmall
+                    ?.copyWith(color: theme.colorScheme.primary)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _photoThumb({
+    required ThemeData theme,
+    required ImageProvider image,
+    required VoidCallback onRetake,
+    VoidCallback? onRemove,
+  }) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        GestureDetector(
+          onTap: onRetake,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Image(
+              image: image,
+              width: 96,
+              height: 96,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(
+                width: 96,
+                height: 96,
+                color: theme.dividerColor.withOpacity(0.2),
+                child: const Icon(Icons.broken_image),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          bottom: 2,
+          right: 2,
+          child: Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: Colors.black54,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: const Icon(Icons.refresh, size: 14, color: Colors.white),
+          ),
+        ),
+        if (onRemove != null)
+          Positioned(
+            top: -8,
+            right: -8,
+            child: GestureDetector(
+              onTap: onRemove,
+              child: const CircleAvatar(
+                radius: 12,
+                backgroundColor: Colors.redAccent,
+                child: Icon(Icons.close, size: 14, color: Colors.white),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   Future<void> _submitInspection() async {
@@ -168,7 +278,6 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
     final current = inspectionProvider.currentInspection;
     final answers = current['results'] ?? {};
     final items = current['template_items'] ?? [];
-    final inspectionPhotos = inspectionProvider.inspectionPhotos;
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -195,11 +304,6 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
               ...items.map((item) {
                 final idStr = item['id'].toString();
                 final answer = answers[idStr] ?? 'no';
-                final itemPhotos = inspectionPhotos
-                    .where((p) =>
-                        p['inspection_item_id']?.toString() == idStr &&
-                        p['photo_url'] != null)
-                    .toList();
 
                 return Card(
                   margin: const EdgeInsets.symmetric(vertical: 8),
@@ -247,52 +351,7 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
                           ],
                         ),
                         const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            ...itemPhotos.map((photo) {
-                              final url = photo['photo_url'] ?? '';
-                              return url.isEmpty
-                                  ? Container(
-                                      width: 80,
-                                      height: 80,
-                                      color: theme.dividerColor.withOpacity(0.2),
-                                      child: const Icon(Icons.broken_image),
-                                    )
-                                  : ClipRRect(
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: Image.network(
-                                        url,
-                                        width: 80,
-                                        height: 80,
-                                        fit: BoxFit.cover,
-                                      ),
-                                    );
-                            }),
-                            GestureDetector(
-                              onTap: () =>
-                                  _pickAndUploadPhoto(inspectionItemId: idStr),
-                              child: Container(
-                                width: 80,
-                                height: 80,
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.surfaceVariant
-                                      .withOpacity(0.3),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: theme.colorScheme.outline
-                                        .withOpacity(0.3),
-                                  ),
-                                ),
-                                child: Icon(
-                                  Icons.add_a_photo_rounded,
-                                  color: theme.colorScheme.primary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                        _buildPhotoSection(context, inspectionProvider, idStr),
                       ],
                     ),
                   ),
