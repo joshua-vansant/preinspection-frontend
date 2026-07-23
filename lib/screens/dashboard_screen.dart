@@ -305,9 +305,10 @@ class _DriverDashboardState extends State<DriverDashboard> {
                                 itemCount: visibleInspections.length,
                                 itemBuilder: (_, index) {
                                   final item = visibleInspections[index];
-                                  final formattedDate =
-                                      item['updated_at'] != null
-                                      ? parseUtcToLocal(item['updated_at'])
+                                  final rawDate =
+                                      item['created_at'] ?? item['updated_at'];
+                                  final formattedDate = rawDate != null
+                                      ? parseUtcToLocal(rawDate)
                                       : 'Unknown';
                                   final driverName =
                                       item['driver']?['full_name'] ?? 'N/A';

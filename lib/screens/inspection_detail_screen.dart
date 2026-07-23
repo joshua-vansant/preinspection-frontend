@@ -212,7 +212,7 @@ class _InspectionDetailScreenState extends State<InspectionDetailScreen> {
       ),
     ),
     trailing: Text(
-      inspection['start_mileage']?.toString() ?? "N/A",
+      inspection['fuel_level'] != null ? '$fuelLevel%' : "N/A",
       style: TextStyle(
         color: Theme.of(context).brightness == Brightness.dark
             ? Colors.white
@@ -237,8 +237,17 @@ class _InspectionDetailScreenState extends State<InspectionDetailScreen> {
             Expanded(
               child: ListView(
                 children: results.entries.map((e) {
-                  final displayKey = getItemName(e.key.toString());
-                  final displayValue = e.value?.toString() ?? "N/A";
+                  final entryValue = e.value;
+                  String displayKey;
+                  String displayValue;
+                  if (entryValue is Map<String, dynamic>) {
+                    displayKey = entryValue['name']?.toString() ??
+                        getItemName(e.key.toString());
+                    displayValue = entryValue['answer']?.toString() ?? "N/A";
+                  } else {
+                    displayKey = getItemName(e.key.toString());
+                    displayValue = entryValue?.toString() ?? "N/A";
+                  }
                   return Card(
                     margin: const EdgeInsets.symmetric(vertical: 4),
                     child: ListTile(

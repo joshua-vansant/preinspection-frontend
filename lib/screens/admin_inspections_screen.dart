@@ -118,8 +118,10 @@ class _AdminInspectionsScreenState extends State<AdminInspectionsScreen> {
   Widget _buildInspectionCard(
       BuildContext context, Map<String, dynamic> inspection) {
     final theme = Theme.of(context);
-    final formattedDate = parseUtcToLocal(inspection['updated_at']);
-    final isComplete = inspection['status'] == 'complete';
+    final formattedDate = parseUtcToLocal(
+      inspection['created_at'] ?? inspection['updated_at'],
+    );
+    final isComplete = inspection['is_draft'] == false;
 
     return Card(
       elevation: 3,
