@@ -78,6 +78,7 @@ class _InspectionDetailScreenState extends State<InspectionDetailScreen> {
     }
 
     final results = inspection['results'] as Map<String, dynamic>? ?? {};
+    final photos = (inspection['photos'] as List?) ?? [];
     final createdAt = parseUtcToLocal(
       inspection['created_at'] ?? DateTime.now().toIso8601String(),
       asDateTime: true,
@@ -236,36 +237,103 @@ class _InspectionDetailScreenState extends State<InspectionDetailScreen> {
             const SizedBox(height: 4),
             Expanded(
               child: ListView(
-                children: results.entries.map((e) {
-                  final entryValue = e.value;
-                  String displayKey;
-                  String displayValue;
-                  if (entryValue is Map<String, dynamic>) {
-                    displayKey = entryValue['name']?.toString() ??
-                        getItemName(e.key.toString());
-                    displayValue = entryValue['answer']?.toString() ?? "N/A";
-                  } else {
-                    displayKey = getItemName(e.key.toString());
-                    displayValue = entryValue?.toString() ?? "N/A";
-                  }
-                  return Card(
-                    margin: const EdgeInsets.symmetric(vertical: 4),
-                    child: ListTile(
-                      title: Text(
-                        displayKey,
-                        style: TextStyle(
-                          color: Theme.of(context).textTheme.bodyMedium?.color,
+                children: [
+                  ...results.entries.map((e) {
+                    final entryValue = e.value;
+                    String displayKey;
+                    String displayValue;
+                    if (entryValue is Map) {
+                      displayKey = entryValue['name']?.toString() ??
+                          getItemName(e.key.toString());
+                      displayValue = entryValue['answer']?.toString() ?? "N/A";
+                    } else {
+                      displayKey = getItemName(e.key.toString());
+                      displayValue = entryValue?.toString() ?? "N/A";
+                    }
+                    return Card(
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      child: ListTile(
+                        title: Text(
+                          displayKey,
+                          style: TextStyle(
+                            color:
+                                Theme.of(context).textTheme.bodyMedium?.color,
+                          ),
+                        ),
+                        trailing: Text(
+                          displayValue,
+                          style: TextStyle(
+                            color:
+                                Theme.of(context).textTheme.bodyMedium?.color,
+                          ),
                         ),
                       ),
-                      trailing: Text(
-                        displayValue,
-                        style: TextStyle(
-                          color: Theme.of(context).textTheme.bodyMedium?.color,
-                        ),
+                    );
+                  }),
+                  if (photos.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      'Photos:',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        color: Theme.of(context).textTheme.titleMedium?.color,
                       ),
                     ),
-                  );
-                }).toList(),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: photos.map<Widget>((p) {
+                        final photo = Map<String, dynamic>.from(p as Map);
+                        final url =
+                            (photo['url'] ?? photo['photo_url'])?.toString() ??
+                                '';
+                        final itemId =
+                            photo['inspection_item_id']?.toString();
+                        final label =
+                            itemId != null ? getItemName(itemId) : '';
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            GestureDetector(
+                              onTap:
+                                  url.isEmpty ? null : () => _showFullImage(url),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: url.isEmpty
+                                    ? _thumbPlaceholder(context)
+                                    : Image.network(
+                                        url,
+                                        width: 100,
+                                        height: 100,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) =>
+                                            _thumbPlaceholder(context),
+                                      ),
+                              ),
+                            ),
+                            if (label.isNotEmpty)
+                              SizedBox(
+                                width: 100,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    label,
+                                    style:
+                                        Theme.of(context).textTheme.bodySmall,
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ],
               ),
             ),
             if (inspection['notes'] != null &&
@@ -282,6 +350,49 @@ class _InspectionDetailScreenState extends State<InspectionDetailScreen> {
 
               Text(inspection['notes']),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _thumbPlaceholder(BuildContext context) {
+    return Container(
+      width: 100,
+      height: 100,
+      color: Theme.of(context).dividerColor.withOpacity(0.2),
+      child: const Icon(Icons.broken_image),
+    );
+  }
+
+  void _showFullImage(String url) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.black,
+        insetPadding: const EdgeInsets.all(12),
+        child: Stack(
+          children: [
+            InteractiveViewer(
+              child: Center(
+                child: Image.network(
+                  url,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Icon(Icons.broken_image, color: Colors.white),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 4,
+              right: 4,
+              child: IconButton(
+                icon: const Icon(Icons.close, color: Colors.white),
+                onPressed: () => Navigator.pop(dialogContext),
+              ),
+            ),
           ],
         ),
       ),

@@ -131,6 +131,10 @@ class InspectionProvider extends ChangeNotifier {
         if (response.containsKey('template_id')) {
           _currentInspection['template_id'] = response['template_id'];
         }
+        // The backend decides pre vs post — adopt its authoritative value
+        if (response['type'] != null) {
+          _currentInspection['type'] = response['type'];
+        }
 
         notifyListeners();
       } else {

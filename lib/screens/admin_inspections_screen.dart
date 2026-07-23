@@ -33,7 +33,12 @@ class _AdminInspectionsScreenState extends State<AdminInspectionsScreen> {
 
         _socketProvider.onEvent('inspection_created', (data) {
           try {
-            final newInspection = Map<String, dynamic>.from(data);
+            // Backend wraps the payload as {"inspection": {...}} — unwrap it
+            // (tolerating an already-unwrapped shape too).
+            final raw = (data is Map && data['inspection'] is Map)
+                ? data['inspection']
+                : data;
+            final newInspection = Map<String, dynamic>.from(raw as Map);
             inspectionProvider.addInspection(newInspection);
           } catch (e) {
             debugPrint("Failed to parse inspection_created payload: $e");
@@ -206,6 +211,12 @@ class _AdminInspectionsScreenState extends State<AdminInspectionsScreen> {
       inspection['created_at'] ?? inspection['updated_at'],
     );
     final isComplete = inspection['is_draft'] == false;
+    final typeRaw = (inspection['type'] ?? '').toString().toLowerCase();
+    final typeLabel = typeRaw.startsWith('pre')
+        ? 'Pre-Trip'
+        : typeRaw.startsWith('post')
+            ? 'Post-Trip'
+            : (typeRaw.isEmpty ? 'N/A' : typeRaw);
 
     return Card(
       elevation: 3,
@@ -223,7 +234,7 @@ class _AdminInspectionsScreenState extends State<AdminInspectionsScreen> {
           ),
         ),
         title: Text(
-          "Inspection #${inspection['id'] ?? ''}",
+          "Inspection #${inspection['id'] ?? ''}  •  $typeLabel",
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.bold,
           ),
@@ -304,11 +315,12 @@ class _AdminInspectionsScreenState extends State<AdminInspectionsScreen> {
                         String itemName;
                         String answer;
 
-                        if (entryValue is Map<String, dynamic>) {
-                          itemName = entryValue['name'] ?? entry.key;
+                        if (entryValue is Map) {
+                          itemName =
+                              (entryValue['name'] ?? entry.key).toString();
                           answer = entryValue['answer']?.toString() ?? 'N/A';
                         } else {
-                          itemName = entry.key;
+                          itemName = entry.key.toString();
                           answer = entryValue?.toString() ?? 'N/A';
                         }
 
@@ -340,10 +352,117 @@ class _AdminInspectionsScreenState extends State<AdminInspectionsScreen> {
                       }),
                     ],
                   ),
+                if ((inspection['photos'] as List?)?.isNotEmpty ?? false) ...[
+                  const Divider(height: 20, thickness: 0.8),
+                  Text(
+                    "Photos",
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: (inspection['photos'] as List).map<Widget>((p) {
+                      final photo = Map<String, dynamic>.from(p as Map);
+                      final url = (photo['url'] ?? photo['photo_url'])
+                              ?.toString() ??
+                          '';
+                      final itemId =
+                          photo['inspection_item_id']?.toString();
+                      String label = '';
+                      final res = inspection['results'];
+                      if (itemId != null && res is Map && res[itemId] is Map) {
+                        label = res[itemId]['name']?.toString() ?? '';
+                      }
+                      return Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          GestureDetector(
+                            onTap: url.isEmpty
+                                ? null
+                                : () => _showFullImage(context, url),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: url.isEmpty
+                                  ? _thumbPlaceholder(theme)
+                                  : Image.network(
+                                      url,
+                                      width: 90,
+                                      height: 90,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) =>
+                                          _thumbPlaceholder(theme),
+                                    ),
+                            ),
+                          ),
+                          if (label.isNotEmpty)
+                            SizedBox(
+                              width: 90,
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  label,
+                                  style: theme.textTheme.bodySmall,
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    }).toList(),
+                  ),
+                ],
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _thumbPlaceholder(ThemeData theme) {
+    return Container(
+      width: 90,
+      height: 90,
+      color: theme.dividerColor.withOpacity(0.2),
+      child: const Icon(Icons.broken_image),
+    );
+  }
+
+  void _showFullImage(BuildContext context, String url) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.black,
+        insetPadding: const EdgeInsets.all(12),
+        child: Stack(
+          children: [
+            InteractiveViewer(
+              child: Center(
+                child: Image.network(
+                  url,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Icon(Icons.broken_image, color: Colors.white),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 4,
+              right: 4,
+              child: IconButton(
+                icon: const Icon(Icons.close, color: Colors.white),
+                onPressed: () => Navigator.pop(dialogContext),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

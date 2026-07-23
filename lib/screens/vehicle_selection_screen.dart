@@ -54,13 +54,29 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
 
     HapticFeedback.mediumImpact();
 
+    // Predict the inspection type from the vehicle's last completed inspection,
+    // mirroring the backend (no prior -> pre; last was pre -> post; else pre).
+    Map<String, dynamic>? lastInspection;
+    String inspectionType = 'pre';
+    try {
+      final last = await InspectionService.getLastInspection(token, vehicle['id']);
+      if (last != null && last['is_draft'] == false && last['type'] != null) {
+        lastInspection = last;
+        final lastType = last['type'].toString().toLowerCase();
+        inspectionType = lastType == 'pre' ? 'post' : 'pre';
+      }
+    } catch (e) {
+      debugPrint('Could not determine inspection type: $e');
+    }
+
+    if (!mounted) return;
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => TemplateSelectionScreen(
           vehicle: vehicle,
-          inspectionType: 'pre',
-          lastInspection: null,
+          inspectionType: inspectionType,
+          lastInspection: lastInspection,
         ),
       ),
     );
