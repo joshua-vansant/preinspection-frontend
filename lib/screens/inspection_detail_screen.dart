@@ -146,18 +146,14 @@ class _InspectionDetailScreenState extends State<InspectionDetailScreen> {
             ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16.0),
           children: [
+            _infoRow('Vehicle', _vehicleLabel(inspection)),
             _infoRow(
-              'Vehicle ID',
-              inspection['vehicle_id']?.toString() ?? "N/A",
-            ),
-            _infoRow(
-              'Template ID',
-              inspection['template_id']?.toString() ?? "N/A",
+              'Template',
+              inspection['template']?['name']?.toString() ?? "N/A",
             ),
             _infoRow('Date', formattedDate),
             const SizedBox(height: 16),
@@ -235,9 +231,6 @@ class _InspectionDetailScreenState extends State<InspectionDetailScreen> {
             ),
 
             const SizedBox(height: 4),
-            Expanded(
-              child: ListView(
-                children: [
                   ...results.entries.map((e) {
                     final entryValue = e.value;
                     String displayKey;
@@ -333,9 +326,6 @@ class _InspectionDetailScreenState extends State<InspectionDetailScreen> {
                       }).toList(),
                     ),
                   ],
-                ],
-              ),
-            ),
             if (inspection['notes'] != null &&
                 (inspection['notes'] as String).isNotEmpty) ...[
               const SizedBox(height: 16),
@@ -411,9 +401,29 @@ class _InspectionDetailScreenState extends State<InspectionDetailScreen> {
               color: Theme.of(context).textTheme.bodyMedium?.color,
             ),
           ),
-          Text(value),
+          Expanded(child: Text(value)),
         ],
       ),
     );
+  }
+
+  String _vehicleLabel(Map<String, dynamic> inspection) {
+    final vehicle = inspection['vehicle'];
+    if (vehicle is Map) {
+      final name = [vehicle['year'], vehicle['make'], vehicle['model']]
+          .where((p) => p != null && p.toString().trim().isNotEmpty)
+          .join(' ');
+      final number = vehicle['number']?.toString() ?? '';
+      final plate = vehicle['license_plate']?.toString() ?? '';
+      final base = name.isNotEmpty
+          ? name
+          : (number.isNotEmpty
+              ? 'Unit $number'
+              : 'Vehicle ${vehicle['id'] ?? inspection['vehicle_id']}');
+      return plate.isNotEmpty ? '$base ($plate)' : base;
+    }
+    return inspection['vehicle_id'] != null
+        ? 'Vehicle ${inspection['vehicle_id']}'
+        : 'N/A';
   }
 }
