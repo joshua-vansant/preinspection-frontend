@@ -54,7 +54,12 @@ class SocketProvider extends ChangeNotifier {
       debugPrint("DEBUG: SocketProvider: Connected to backend socket");
 
       if (orgId != null) {
-        _socket!.emit('join_org', {'org_id': orgId});
+        // The server only lets a logged-in user join their own org's room, so
+        // send the current token (read fresh in case it was refreshed).
+        _socket!.emit('join_org', {
+          'org_id': orgId,
+          'token': authProvider.token,
+        });
       } else {
         _socket!.emit('join_user', {'user_id': authProvider.user?['id']});
       }
